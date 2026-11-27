@@ -62,6 +62,7 @@ import {
   saveFirebaseConfig,
   testFirestoreConnection,
   isFirebaseConfigured,
+  isLocalhost,
 } from "../../config/firebase";
 
 const PIN_STORAGE_KEY = "portfolio_admin_pin";
@@ -455,7 +456,7 @@ service cloud.firestore {
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || !isLocalhost()) return null;
 
   return (
     <div className="fixed inset-0 z-[300] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/80 backdrop-blur-md animate-fade-in overflow-y-auto">

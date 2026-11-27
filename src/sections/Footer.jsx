@@ -241,16 +241,18 @@ const Footer = ({ onOpenAdmin }) => {
             ))}
           </div> */}
 
-          {/* Game tag & CMS trigger */}
+          {/* Game tag & CMS trigger (localhost only) */}
           <div className="flex items-center gap-3">
-            <button
-              onClick={onOpenAdmin}
-              title="Open Portfolio CMS & Database (Ctrl+Shift+A)"
-              className={`text-[10px] font-black tracking-widest uppercase ${COLORS.orange.text} hover:opacity-80 transition-all flex items-center gap-1.5 cursor-pointer px-2 py-1 rounded border border-dashed border-orange-500/30 hover:border-orange-500`}
-            >
-              <Shield size={11} />
-              <span>CMS</span>
-            </button>
+            {onOpenAdmin && (
+              <button
+                onClick={onOpenAdmin}
+                title="Open Portfolio CMS & Database (Ctrl+Shift+A)"
+                className={`text-[10px] font-black tracking-widest uppercase ${COLORS.orange.text} hover:opacity-80 transition-all flex items-center gap-1.5 cursor-pointer px-2 py-1 rounded border border-dashed border-orange-500/30 hover:border-orange-500`}
+              >
+                <Shield size={11} />
+                <span>CMS</span>
+              </button>
+            )}
             <div
               className={`text-[10px] font-black tracking-widest uppercase ${COLORS.orange.text} animate-flicker`}
             >

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { ThemeProvider } from "./context/ThemeContext";
 import { PortfolioDataProvider, usePortfolioData } from "./context/PortfolioDataContext";
+import { isLocalhost } from "./config/firebase";
 import LoadingScreen from "./components/LoadingScreen";
 import CustomCursor from "./components/CustomCursor";
 import ArcadeGameModal from "./components/ArcadeGameModal";
@@ -16,7 +17,7 @@ import Footer from "./sections/Footer";
 import ProjectDetailView from "./components/ProjectDetailView";
 
 const checkIsAdminRoute = () => {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined" || !isLocalhost()) return false;
   const path = window.location.pathname.toLowerCase();
   const hash = window.location.hash.toLowerCase();
   return (
@@ -32,12 +33,13 @@ const checkIsAdminRoute = () => {
 // --- Main App Content ---
 function PortfolioAppContent() {
   const { projects } = usePortfolioData();
+  const isLocal = isLocalhost();
   const [gameStarted, setGameStarted] = useState(() => checkIsAdminRoute());
   const [selectedProject, setSelectedProject] = useState(null);
   const [showArcade, setShowArcade] = useState(false);
   const [showAdmin, setShowAdmin] = useState(() => checkIsAdminRoute());
 
-  // Check URL path or hash for #admin, /admin, #dashboard, or #project-<id>
+  // Check URL path or hash for #admin, /admin, #dashboard (localhost only), or #project-<id>
   useEffect(() => {
     const handleRoute = () => {
       const hash = window.location.hash;
@@ -82,8 +84,9 @@ function PortfolioAppContent() {
     }
   }, [projects, selectedProject]);
 
-  // Keyboard shortcut: Ctrl+Shift+A (or Cmd+Shift+A) to open Admin CMS
+  // Keyboard shortcut: Ctrl+Shift+A (or Cmd+Shift+A) to open Admin CMS (localhost only)
   useEffect(() => {
+    if (!isLocal) return;
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === "A" || e.key === "a")) {
         e.preventDefault();
@@ -93,7 +96,7 @@ function PortfolioAppContent() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [isLocal]);
 
   const handleSelectProject = (project) => {
     window.location.hash = `project-${project.id}`;
@@ -112,6 +115,7 @@ function PortfolioAppContent() {
   };
 
   const handleOpenAdmin = () => {
+    if (!isLocal) return;
     setGameStarted(true);
     setShowAdmin(true);
     if (!window.location.hash.includes("admin")) {
@@ -130,7 +134,7 @@ function PortfolioAppContent() {
     }
   };
 
-  if (!gameStarted && !showAdmin) {
+  if (!gameStarted && (!showAdmin || !isLocal)) {
     return (
       <ThemeProvider>
         <CustomCursor />
@@ -143,8 +147,8 @@ function PortfolioAppContent() {
     <ThemeProvider>
       <CustomCursor />
 
-      {/* Secret Admin CMS Modal */}
-      <AdminModal isOpen={showAdmin} onClose={handleCloseAdmin} />
+      {/* Localhost-only Admin CMS Modal */}
+      {isLocal && <AdminModal isOpen={showAdmin} onClose={handleCloseAdmin} />}
 
       {showArcade && (
         <ArcadeGameModal onClose={() => setShowArcade(false)} />
@@ -158,17 +162,14 @@ function PortfolioAppContent() {
         />
       ) : (
         <>
-          <Navbar
-            onOpenArcade={() => setShowArcade(true)}
-            onOpenAdmin={handleOpenAdmin}
-          />
+          <Navbar onOpenArcade={() => setShowArcade(true)} />
           <Hero onOpenArcade={() => setShowArcade(true)} />
           <Stats />
           <Projects onSelectProject={handleSelectProject} />
           <Skills />
           <Experience />
           <Contact />
-          <Footer onOpenAdmin={handleOpenAdmin} />
+          <Footer onOpenAdmin={isLocal ? handleOpenAdmin : undefined} />
         </>
       )}
     </ThemeProvider>
