@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Sun, Moon, Volume2, VolumeX, Gamepad2, Menu, X } from "lucide-react";
+import { Sun, Moon, Volume2, VolumeX, Gamepad2, Menu, X, Shield } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { playClick, playHover, isSoundEnabled, setSoundEnabled } from "../utils/soundFX";
 
@@ -11,7 +11,7 @@ const NAV_LINKS = [
   { label: "Contact",    id: "contact"    },
 ];
 
-const Navbar = ({ onOpenArcade }) => {
+const Navbar = ({ onOpenArcade, onOpenAdmin }) => {
   const { theme, toggleTheme, currentTheme } = useTheme();
   const [spinning, setSpinning]   = useState(false);
   const [scrolled, setScrolled]   = useState(false);
@@ -131,6 +131,22 @@ const Navbar = ({ onOpenArcade }) => {
 
           {/* ── Right Icons (Desktop Controls) ── */}
           <div className="hidden md:flex items-center gap-2">
+            {onOpenAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  try { playClick(); } catch (_) {}
+                  onOpenAdmin();
+                }}
+                onMouseEnter={playHover}
+                title="Open Admin Dashboard CMS (Ctrl+Shift+A)"
+                className="px-3 py-1.5 rounded-xl border-2 border-dashed font-black uppercase text-xs tracking-wider flex items-center gap-1.5 cursor-pointer transition-all duration-200 hover:scale-105 active:scale-95 bg-[#FF9F1C] hover:bg-[#e88f17] border-[#1A1A1A] text-black shadow-[2px_2px_0px_0px_#1A1A1A]"
+              >
+                <Shield size={14} />
+                <span>Dashboard</span>
+              </button>
+            )}
+
             {onOpenArcade && (
               <button
                 type="button"
@@ -195,8 +211,22 @@ const Navbar = ({ onOpenArcade }) => {
         >
           <div className={`px-4 pb-5 pt-3 flex flex-col gap-3 border-t border-dashed ${currentTheme.cardBorder} ${currentTheme.cardBg}`}>
             
-            {/* Action buttons (Sound, Theme, Arcade) in mobile dropdown */}
-            <div className="flex items-center justify-around py-2 border-b border-dashed border-gray-700/20">
+            {/* Action buttons (Sound, Theme, Arcade, Dashboard) in mobile dropdown */}
+            <div className="flex items-center justify-around py-2 border-b border-dashed border-gray-700/20 flex-wrap gap-2">
+              {onOpenAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { playClick(); } catch (_) {}
+                    onOpenAdmin();
+                    setMobileOpen(false);
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-dashed text-xs font-black uppercase bg-[#FF9F1C] text-black border-[#1A1A1A] shadow-[2px_2px_0px_0px_#1A1A1A]"
+                >
+                  <Shield size={14} /> Dashboard
+                </button>
+              )}
+
               {onOpenArcade && (
                 <button
                   type="button"

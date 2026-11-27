@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+
+# Block admin panel from search engine indexing
+Disallow: /admin
+Disallow: /dashboard
+
+# Replace with your actual live domain if different
+Sitemap: https://koushikroy.com/sitemap.xml

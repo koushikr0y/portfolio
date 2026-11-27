@@ -15,19 +15,35 @@ import Contact from "./sections/Contact";
 import Footer from "./sections/Footer";
 import ProjectDetailView from "./components/ProjectDetailView";
 
+const checkIsAdminRoute = () => {
+  if (typeof window === "undefined") return false;
+  const path = window.location.pathname.toLowerCase();
+  const hash = window.location.hash.toLowerCase();
+  return (
+    path === "/admin" ||
+    path === "/admin/" ||
+    path === "/dashboard" ||
+    path === "/dashboard/" ||
+    hash === "#admin" ||
+    hash === "#dashboard"
+  );
+};
+
 // --- Main App Content ---
 function PortfolioAppContent() {
   const { projects } = usePortfolioData();
-  const [gameStarted, setGameStarted] = useState(false);
+  const [gameStarted, setGameStarted] = useState(() => checkIsAdminRoute());
   const [selectedProject, setSelectedProject] = useState(null);
   const [showArcade, setShowArcade] = useState(false);
-  const [showAdmin, setShowAdmin] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(() => checkIsAdminRoute());
 
-  // Check URL hash for #admin or #project-<id>
+  // Check URL path or hash for #admin, /admin, #dashboard, or #project-<id>
   useEffect(() => {
-    const handleHash = () => {
+    const handleRoute = () => {
       const hash = window.location.hash;
-      if (hash === "#admin") {
+
+      if (checkIsAdminRoute()) {
+        setGameStarted(true);
         setShowAdmin(true);
         return;
       }
@@ -47,12 +63,12 @@ function PortfolioAppContent() {
       }
     };
 
-    handleHash();
-    window.addEventListener("hashchange", handleHash);
-    window.addEventListener("popstate", handleHash);
+    handleRoute();
+    window.addEventListener("hashchange", handleRoute);
+    window.addEventListener("popstate", handleRoute);
     return () => {
-      window.removeEventListener("hashchange", handleHash);
-      window.removeEventListener("popstate", handleHash);
+      window.removeEventListener("hashchange", handleRoute);
+      window.removeEventListener("popstate", handleRoute);
     };
   }, [projects]);
 
@@ -71,6 +87,7 @@ function PortfolioAppContent() {
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === "A" || e.key === "a")) {
         e.preventDefault();
+        setGameStarted(true);
         setShowAdmin((prev) => !prev);
       }
     };
@@ -94,14 +111,26 @@ function PortfolioAppContent() {
     }, 100);
   };
 
-  const handleCloseAdmin = () => {
-    setShowAdmin(false);
-    if (window.location.hash === "#admin") {
-      window.history.replaceState(null, "", window.location.pathname);
+  const handleOpenAdmin = () => {
+    setGameStarted(true);
+    setShowAdmin(true);
+    if (!window.location.hash.includes("admin")) {
+      window.location.hash = "admin";
     }
   };
 
-  if (!gameStarted) {
+  const handleCloseAdmin = () => {
+    setShowAdmin(false);
+    if (window.location.hash === "#admin" || window.location.hash === "#dashboard") {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    const path = window.location.pathname.toLowerCase();
+    if (path.startsWith("/admin") || path.startsWith("/dashboard")) {
+      window.history.replaceState(null, "", "/");
+    }
+  };
+
+  if (!gameStarted && !showAdmin) {
     return (
       <ThemeProvider>
         <CustomCursor />
@@ -129,14 +158,17 @@ function PortfolioAppContent() {
         />
       ) : (
         <>
-          <Navbar onOpenArcade={() => setShowArcade(true)} />
+          <Navbar
+            onOpenArcade={() => setShowArcade(true)}
+            onOpenAdmin={handleOpenAdmin}
+          />
           <Hero onOpenArcade={() => setShowArcade(true)} />
           <Stats />
           <Projects onSelectProject={handleSelectProject} />
           <Skills />
           <Experience />
           <Contact />
-          <Footer onOpenAdmin={() => setShowAdmin(true)} />
+          <Footer onOpenAdmin={handleOpenAdmin} />
         </>
       )}
     </ThemeProvider>
