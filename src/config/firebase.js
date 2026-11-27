@@ -160,7 +160,7 @@ export const testFirestoreConnection = async (testConfig) => {
     if (testApp) {
       try {
         await deleteApp(testApp);
-      } catch (_) {}
+      } catch (_) { }
     }
   }
 };
