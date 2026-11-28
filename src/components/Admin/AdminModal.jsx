@@ -63,6 +63,9 @@ import {
   testFirestoreConnection,
   isFirebaseConfigured,
   isLocalhost,
+  signInAdmin,
+  signOutAdmin,
+  subscribeToAuthChanges,
 } from "../../config/firebase";
 
 const PIN_STORAGE_KEY = "portfolio_admin_pin";
@@ -162,6 +165,20 @@ export default function AdminModal({ isOpen, onClose }) {
   // PIN Settings State
   const [newPin, setNewPin] = useState("");
   const [pinChangeMsg, setPinChangeMsg] = useState("");
+
+  // Firebase Auth State (required for Firestore write rules: request.auth != null)
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+
+  useEffect(() => {
+    const unsub = subscribeToAuthChanges((user) => {
+      setFirebaseUser(user);
+    });
+    return () => unsub();
+  }, [isLive]);
 
   // Sync profile form when profile loads
   useEffect(() => {
@@ -440,12 +457,34 @@ export default function AdminModal({ isOpen, onClose }) {
     reader.readAsText(file);
   };
 
+  const handleFirebaseSignIn = async (e) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthLoading(true);
+    try {
+      await signInAdmin(authEmail, authPassword);
+      setAuthPassword("");
+    } catch (err) {
+      setAuthError(err.message || "Failed to sign in to Firebase.");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleFirebaseSignOut = async () => {
+    await signOutAdmin();
+  };
+
   const copySecurityRules = () => {
     const rules = `rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    match /portfolio/{docId} {
+      allow read: if docId in ['content', 'health_check'];
+      allow write: if request.auth != null && docId in ['content', 'health_check'];
+    }
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }`;
@@ -2914,6 +2953,94 @@ service cloud.firestore {
                     </div>
                   )}
 
+                  {/* Firebase Authentication Card (Required for Strong Security Rules) */}
+                  <div
+                    className={`p-5 rounded-2xl border-2 border-dashed ${
+                      firebaseUser
+                        ? "border-emerald-500/40 bg-emerald-500/5"
+                        : "border-sky-500/40 bg-sky-500/5"
+                    } space-y-4`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h4
+                          className={`text-base font-black ${currentTheme.text} uppercase flex items-center gap-2`}
+                        >
+                          <ShieldCheck
+                            size={18}
+                            className={
+                              firebaseUser ? "text-emerald-400" : "text-sky-400"
+                            }
+                          />
+                          Firebase Admin Authentication
+                        </h4>
+                        <p className={`text-xs ${currentTheme.textMuted} mt-0.5`}>
+                          {firebaseUser
+                            ? `Authenticated as ${firebaseUser.email}. You have write permission to Firestore.`
+                            : "Sign in with your Firebase Email/Password account to write changes to Firestore under strong security rules."}
+                        </p>
+                      </div>
+
+                      {firebaseUser && (
+                        <button
+                          type="button"
+                          onClick={handleFirebaseSignOut}
+                          className="px-3.5 py-2 rounded-xl text-xs font-black uppercase bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 cursor-pointer flex items-center gap-1.5 self-start sm:self-center"
+                        >
+                          <LogOut size={13} /> Sign Out
+                        </button>
+                      )}
+                    </div>
+
+                    {!firebaseUser && (
+                      <form
+                        onSubmit={handleFirebaseSignIn}
+                        className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"
+                      >
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-400 mb-1 uppercase">
+                            Admin Email
+                          </label>
+                          <input
+                            type="email"
+                            required
+                            value={authEmail}
+                            onChange={(e) => setAuthEmail(e.target.value)}
+                            placeholder="you@example.com"
+                            className={`w-full p-2.5 rounded-xl border ${currentTheme.inputBorder} ${currentTheme.inputBg} ${currentTheme.text} text-xs font-medium`}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-400 mb-1 uppercase">
+                            Password
+                          </label>
+                          <input
+                            type="password"
+                            required
+                            value={authPassword}
+                            onChange={(e) => setAuthPassword(e.target.value)}
+                            placeholder="••••••••"
+                            className={`w-full p-2.5 rounded-xl border ${currentTheme.inputBorder} ${currentTheme.inputBg} ${currentTheme.text} text-xs font-medium`}
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={authLoading || !isLive}
+                          className="px-4 py-2.5 rounded-xl font-black uppercase text-xs bg-sky-400 hover:bg-sky-300 text-black border-2 border-[#1A1A1A] shadow-[2px_2px_0px_0px_#1A1A1A] cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                        >
+                          <Lock size={13} />
+                          {authLoading ? "Signing in..." : "Sign In to Firebase"}
+                        </button>
+                      </form>
+                    )}
+
+                    {authError && (
+                      <div className="text-xs font-bold text-rose-400 flex items-center gap-1.5">
+                        <AlertCircle size={14} /> {authError}
+                      </div>
+                    )}
+                  </div>
+
                   {/* 60-Second Firebase Setup Guide Accordion */}
                   <div className="p-5 rounded-2xl border-2 border-dashed border-gray-700/40 bg-black/25 space-y-3">
                     <div className="flex items-center justify-between">
@@ -2957,13 +3084,17 @@ service cloud.firestore {
                         Navigate to <strong>Build &gt; Firestore Database</strong> &gt; click <strong>Create Database</strong>.
                       </li>
                       <li>
-                        In the <strong>Rules</strong> tab of Firestore, paste the public read/write rules (click "Copy Firestore Rules" button above):
+                        In the <strong>Rules</strong> tab of Firestore, paste the strong security rules (click "Copy Firestore Rules" button above):
                         <pre className="mt-1 p-2 rounded bg-black/40 font-mono text-[11px] text-emerald-400 overflow-x-auto">
 {`rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    match /portfolio/{docId} {
+      allow read: if docId in ['content', 'health_check'];
+      allow write: if request.auth != null && docId in ['content', 'health_check'];
+    }
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }`}

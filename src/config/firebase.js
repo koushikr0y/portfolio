@@ -3,7 +3,13 @@
 // No Firebase setup keys are hardcoded or bundled into production builds.
 
 import { initializeApp, getApps, getApp, deleteApp } from "firebase/app";
-import { getFirestore, doc, getDoc, setDoc } from "firebase/firestore";
+import { getFirestore, doc, getDoc } from "firebase/firestore";
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+} from "firebase/auth";
 
 const STORAGE_KEY = "portfolio_firebase_config";
 
@@ -64,6 +70,7 @@ export const getStoredFirebaseConfig = () => {
 
 let firebaseApp = null;
 let firestoreDb = null;
+let firebaseAuth = null;
 
 export const resetFirebaseApp = async (configOverride) => {
   try {
@@ -80,6 +87,7 @@ export const resetFirebaseApp = async (configOverride) => {
   }
   firebaseApp = null;
   firestoreDb = null;
+  firebaseAuth = null;
   return initFirebaseApp(configOverride);
 };
 
@@ -119,10 +127,12 @@ export const initFirebaseApp = (configOverride) => {
       firebaseApp = initializeApp(config);
     }
     firestoreDb = getFirestore(firebaseApp);
+    firebaseAuth = getAuth(firebaseApp);
     return firestoreDb;
   } catch (e) {
     console.error("Error initializing Firebase:", e);
     firestoreDb = null;
+    firebaseAuth = null;
     return null;
   }
 };
@@ -133,6 +143,46 @@ export const getDb = () => {
     initFirebaseApp();
   }
   return firestoreDb;
+};
+
+export const getFirebaseAuth = () => {
+  if (!isLocalhost()) return null;
+  if (!firebaseAuth) {
+    initFirebaseApp();
+  }
+  return firebaseAuth;
+};
+
+export const signInAdmin = async (email, password) => {
+  if (!isLocalhost()) {
+    throw new Error("Admin sign-in is only allowed on localhost.");
+  }
+  const auth = getFirebaseAuth();
+  if (!auth) {
+    throw new Error("Firebase is not configured yet.");
+  }
+  const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+  return cred.user;
+};
+
+export const signOutAdmin = async () => {
+  const auth = getFirebaseAuth();
+  if (auth) {
+    await signOut(auth);
+  }
+};
+
+export const subscribeToAuthChanges = (callback) => {
+  if (!isLocalhost()) {
+    callback(null);
+    return () => {};
+  }
+  const auth = getFirebaseAuth();
+  if (!auth) {
+    callback(null);
+    return () => {};
+  }
+  return onAuthStateChanged(auth, callback);
 };
 
 export const isFirebaseConfigured = () => {
@@ -149,10 +199,9 @@ export const testFirestoreConnection = async (testConfig) => {
   try {
     testApp = initializeApp(testConfig, "test-instance-" + Date.now());
     const testDb = getFirestore(testApp);
-    const testRef = doc(testDb, "portfolio", "health_check");
-    await setDoc(testRef, { timestamp: Date.now(), status: "ok" }, { merge: true });
-    const snap = await getDoc(testRef);
-    return snap.exists();
+    const testRef = doc(testDb, "portfolio", "content");
+    await getDoc(testRef);
+    return true;
   } catch (err) {
     console.error("Firebase connection test failed:", err);
     throw err;
@@ -160,7 +209,7 @@ export const testFirestoreConnection = async (testConfig) => {
     if (testApp) {
       try {
         await deleteApp(testApp);
-      } catch (_) { }
+      } catch (_) {}
     }
   }
 };
